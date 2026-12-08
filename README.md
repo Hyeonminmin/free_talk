@@ -25,7 +25,24 @@ npm start                # http://localhost:3000 접속
 API 키는 [Claude Console](https://platform.claude.com/)에서 발급받을 수 있습니다.
 (`ant` CLI가 있다면 `ant auth login`으로 로그인해도 키 없이 동작합니다.)
 
-> 마이크는 `localhost` 또는 HTTPS에서만 동작합니다. 휴대폰에서 쓰려면 같은 PC의 Chrome에서 먼저 테스트해보세요.
+> 마이크는 `localhost` 또는 HTTPS에서만 동작합니다.
+
+## 안드로이드 폰 홈 화면에 설치하기
+휴대폰은 https 주소가 있어야 마이크와 앱 설치가 됩니다. PC에서 무료 터널을 열어 주소를 만듭니다.
+
+1. PC에서 서버 실행: `npm start`
+2. [cloudflared 설치](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) 후, 다른 터미널에서
+   ```bash
+   cloudflared tunnel --url http://localhost:3000
+   ```
+   → `https://xxxx.trycloudflare.com` 주소가 출력됩니다.
+3. 안드로이드 **Chrome**에서 그 주소 접속 → 마이크 권한 허용
+4. Chrome 메뉴(⋮) → **홈 화면에 추가** (또는 "앱 설치") → 홈 화면에 Free Talk 아이콘이 생깁니다.
+
+참고
+- 터널 주소는 cloudflared를 다시 켤 때마다 바뀝니다. 주소가 바뀌면 새 주소에서 다시 설치하세요.
+- PC가 켜져 있고 `npm start`와 터널이 실행 중일 때만 동작합니다.
+- 터널 주소를 아는 사람은 누구나 접속할 수 있으니 주소를 공유하지 마세요.
 
 ## 구조
 ```

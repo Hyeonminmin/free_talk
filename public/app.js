@@ -49,7 +49,10 @@ function speak(text, rate = state.rate) {
 // Speech: recognition
 // ---------------------------------------------------------------------------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (!SR) $("#speechWarn").classList.remove("hidden");
+if (!window.isSecureContext) {
+  $("#speechWarn").textContent = "⚠️ https 주소가 아니라서 마이크를 쓸 수 없어요. 휴대폰에서는 터널(https) 주소로 접속하세요. (텍스트 입력은 가능)";
+  $("#speechWarn").classList.remove("hidden");
+} else if (!SR) $("#speechWarn").classList.remove("hidden");
 
 /** Listen once; resolves with the final transcript ('' if nothing heard). */
 function listenOnce({ onInterim } = {}) {
@@ -411,3 +414,8 @@ $("#endBtn").onclick = endSession;
 $("#backBtn").onclick = () => { speechSynthesis.cancel(); show("setup"); };
 
 initSetup();
+
+// Installable as a home-screen app (needs https or localhost).
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("SW 등록 실패", err));
+}
