@@ -101,3 +101,9 @@ h2 { font-size: 15px; color: var(--muted); margin: 28px 0 10px; }
 .card.clickable { cursor: pointer; }
 .score { font-size: 44px; font-weight: 800; color: var(--accent); }
 ul.clean { padding-left: 18px; margin: 6px 0; }
+
+/* API key */
+#keyForm { display: flex; gap: 8px; margin-bottom: 6px; }
+#keyInput { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid #d5d8e3; font: inherit; }
+#keyMsg:empty { display: none; }
+#keyMsg { margin-top: 6px; }

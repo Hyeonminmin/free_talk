@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Free Talk – AI 영어 튜터</title>
   <meta name="theme-color" content="#4f46e5" />
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" href="/icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -36,6 +36,22 @@
     </label>
     <label class="row"><input type="checkbox" id="hideText" /> 듣기 집중 모드 (튜터 자막 숨기기)</label>
     <label class="row"><input type="checkbox" id="autoSend" checked /> 말이 끝나면 자동 전송</label>
+
+    <h2>Claude API 키</h2>
+    <div id="keyBox" class="card">
+      <div id="keySaved" class="hidden">
+        <div class="row" style="margin:0;justify-content:space-between">
+          <span>✅ 키 저장됨 <small class="muted" id="keyMask"></small></span>
+          <button id="keyChange" class="ghost">변경</button>
+        </div>
+      </div>
+      <form id="keyForm">
+        <input id="keyInput" type="password" autocomplete="off" placeholder="sk-ant-..." />
+        <button class="primary">저장</button>
+      </form>
+      <small class="muted">키는 이 휴대폰에만 저장되고 Anthropic 서버로만 전송돼요.</small>
+      <div id="keyMsg" class="warn"></div>
+    </div>
 
     <button id="startBtn" class="primary big">대화 시작</button>
     <p id="speechWarn" class="warn hidden">이 브라우저는 음성 인식을 지원하지 않아요. Chrome 또는 Edge를 권장합니다. (텍스트 입력은 가능)</p>

@@ -1,8 +1,8 @@
-// Minimal service worker: makes the app installable and opens the shell fast.
-// Network-first for the app files (so updates show up immediately), and the
-// API is never cached - the tutor always needs the server.
-const CACHE = "freetalk-v1";
-const SHELL = ["/", "/index.html", "/app.js", "/style.css", "/manifest.webmanifest", "/icons/icon-192.png"];
+// Minimal service worker: makes the app installable and opens it fast.
+// Network-first for the app's own files so updates show up right away.
+// Calls to the Claude API (another origin) are never touched or cached.
+const CACHE = "freetalk-v2";
+const SHELL = ["./", "index.html", "app.js", "tutor.js", "style.css", "manifest.webmanifest", "vendor/anthropic-sdk.js", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
@@ -18,7 +18,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  if (e.request.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

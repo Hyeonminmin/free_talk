@@ -1,4 +1,5 @@
 // Free Talk – client
+import * as tutor from "./tutor.js";
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -50,7 +51,7 @@ function speak(text, rate = state.rate) {
 // ---------------------------------------------------------------------------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!window.isSecureContext) {
-  $("#speechWarn").textContent = "⚠️ https 주소가 아니라서 마이크를 쓸 수 없어요. 휴대폰에서는 터널(https) 주소로 접속하세요. (텍스트 입력은 가능)";
+  $("#speechWarn").textContent = "⚠️ https 주소가 아니라서 마이크를 쓸 수 없어요. https 주소(GitHub Pages)로 접속하세요. (텍스트 입력은 가능)";
   $("#speechWarn").classList.remove("hidden");
 } else if (!SR) $("#speechWarn").classList.remove("hidden");
 
@@ -82,48 +83,10 @@ function listenOnce({ onInterim } = {}) {
 let activeRec = null;
 
 // ---------------------------------------------------------------------------
-// API helpers
-// ---------------------------------------------------------------------------
-async function postJSON(url, body) {
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
-  return data;
-}
-
-/** Stream the tutor's reply; calls onDelta(fullTextSoFar). */
-async function streamTutor(onDelta) {
-  const r = await fetch("/api/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ scenario: state.scenario, level: state.level, customTopic: state.customTopic, history: state.history }),
-  });
-  if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
-  const reader = r.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "", text = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let idx;
-    while ((idx = buf.indexOf("\n\n")) >= 0) {
-      const line = buf.slice(0, idx).replace(/^data: /, "");
-      buf = buf.slice(idx + 2);
-      if (!line) continue;
-      const ev = JSON.parse(line);
-      if (ev.error) throw new Error(ev.error);
-      if (ev.delta) { text += ev.delta; onDelta(text); }
-    }
-  }
-  return text.trim();
-}
-
-// ---------------------------------------------------------------------------
 // Setup screen
 // ---------------------------------------------------------------------------
 async function initSetup() {
-  const list = await fetch("/api/scenarios").then((r) => r.json());
+  const list = tutor.scenarioList();
   list.push({ id: "custom", title: "✏️ 직접 주제 정하기" });
   const grid = $("#scenarios");
   grid.innerHTML = list.map((s) => `<button data-id="${s.id}" class="${s.id === state.scenario ? "active" : ""}">${esc(s.title)}</button>`).join("");
@@ -143,6 +106,43 @@ async function initSetup() {
   };
   $("#rate").oninput = (e) => { state.rate = Number(e.target.value); $("#rateVal").textContent = `${state.rate}x`; };
   $("#startBtn").onclick = startSession;
+  initKeyUI();
+}
+
+// ---------------------------------------------------------------------------
+// API key (stored only on this device)
+// ---------------------------------------------------------------------------
+function renderKey() {
+  const k = tutor.getApiKey();
+  $("#keySaved").classList.toggle("hidden", !k);
+  $("#keyForm").classList.toggle("hidden", !!k);
+  $("#keyMask").textContent = k ? `(…${k.slice(-4)})` : "";
+}
+
+function initKeyUI() {
+  renderKey();
+  $("#keyChange").onclick = () => {
+    $("#keySaved").classList.add("hidden");
+    $("#keyForm").classList.remove("hidden");
+    $("#keyInput").focus();
+  };
+  $("#keyForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const k = $("#keyInput").value.trim();
+    if (!k) return;
+    const prev = tutor.getApiKey();
+    tutor.setApiKey(k);
+    $("#keyMsg").textContent = "키 확인 중…";
+    try {
+      await tutor.testKey();
+      $("#keyInput").value = "";
+      $("#keyMsg").textContent = "";
+      renderKey();
+    } catch (err) {
+      if (prev) tutor.setApiKey(prev); else tutor.clearApiKey();
+      $("#keyMsg").textContent = tutor.friendlyError(err);
+    }
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -179,7 +179,10 @@ async function tutorTurn() {
   const el = addTutorBubble();
   const bubble = el.querySelector(".bubble");
   try {
-    const text = await streamTutor((t) => { bubble.textContent = t; scrollDown(); });
+    const text = await tutor.streamTutor(
+      { scenario: state.scenario, level: state.level, customTopic: state.customTopic, history: state.history },
+      (t) => { bubble.textContent = t; scrollDown(); },
+    );
     state.history.push({ role: "tutor", text });
     const actions = el.querySelector(".msg-actions");
     actions.classList.remove("hidden");
@@ -193,7 +196,7 @@ async function tutorTurn() {
     setBusy(false);
     await speak(text);
   } catch (err) {
-    bubble.textContent = `⚠️ ${err.message}`;
+    bubble.textContent = `⚠️ ${tutor.friendlyError(err)}`;
     setBusy(false);
   }
 }
@@ -245,7 +248,7 @@ function similarity(target, said) {
 
 async function loadFeedback(box, tutorSaid, userSaid) {
   try {
-    const fb = await postJSON("/api/feedback", { level: state.level, tutorSaid, userSaid });
+    const fb = await tutor.getFeedback({ level: state.level, tutorSaid, userSaid });
     const cls = fb.score >= 4 ? "" : fb.score >= 3 ? "mid" : "low";
     const label = fb.is_natural ? "👍 자연스러워요" : "✍️ 이렇게 말해보세요";
     box.className = `feedback ${cls}`;
@@ -271,7 +274,7 @@ async function loadFeedback(box, tutorSaid, userSaid) {
     scrollDown();
   } catch (err) {
     box.className = "feedback low";
-    box.textContent = `피드백 실패: ${err.message}`;
+    box.textContent = `피드백 실패: ${tutor.friendlyError(err)}`;
   }
 }
 
@@ -331,13 +334,13 @@ async function showHint() {
   if (state.busy) return;
   openModal(`<h3>💡 이렇게 말해볼 수 있어요</h3><p class="muted">불러오는 중…</p>`);
   try {
-    const { suggestions } = await postJSON("/api/hint", { level: state.level, history: state.history });
+    const { suggestions } = await tutor.getHint({ level: state.level, history: state.history });
     $("#modalBody").innerHTML = `<h3>💡 이렇게 말해볼 수 있어요</h3>
       <p class="muted">누르면 들을 수 있어요. 듣고 직접 말해보세요!</p>
       ${suggestions.map((s) => `<div class="card clickable" data-text="${esc(s.en)}"><div>${esc(s.en)}</div><small class="muted">${esc(s.ko)}</small></div>`).join("")}`;
     $("#modalBody").querySelectorAll(".card").forEach((c) => (c.onclick = () => speak(c.dataset.text)));
   } catch (err) {
-    $("#modalBody").innerHTML = `<h3>힌트</h3><p>오류: ${esc(err.message)}</p>`;
+    $("#modalBody").innerHTML = `<h3>힌트</h3><p>오류: ${esc(tutor.friendlyError(err))}</p>`;
   }
 }
 
@@ -349,7 +352,7 @@ async function endSession() {
   if (!state.history.some((m) => m.role === "user")) { show("setup"); return; }
   openModal(`<h3>📊 오늘의 리포트</h3><p class="muted">대화를 분석하고 있어요…</p>`);
   try {
-    const r = await postJSON("/api/report", { level: state.level, history: state.history });
+    const r = await tutor.getReport({ level: state.level, history: state.history });
     saveSession(r);
     $("#modalBody").innerHTML = `
       <h3>📊 오늘의 리포트</h3>
@@ -365,7 +368,7 @@ async function endSession() {
     $("#modalBody").querySelectorAll(".card.clickable").forEach((c) => (c.onclick = () => speak(c.dataset.text)));
     $("#againBtn").onclick = () => { closeModal(); show("setup"); };
   } catch (err) {
-    $("#modalBody").innerHTML = `<h3>리포트</h3><p>오류: ${esc(err.message)}</p>`;
+    $("#modalBody").innerHTML = `<h3>리포트</h3><p>오류: ${esc(tutor.friendlyError(err))}</p>`;
   }
 }
 
@@ -389,6 +392,7 @@ $("#modal").onclick = (e) => { if (e.target.id === "modal") closeModal(); };
 async function startSession() {
   state.customTopic = $("#customTopic").value.trim();
   if (state.scenario === "custom" && !state.customTopic) { $("#customTopic").focus(); return; }
+  if (!tutor.getApiKey()) { $("#keyMsg").textContent = "먼저 API 키를 저장해주세요."; $("#keyInput").focus(); return; }
   state.hideText = $("#hideText").checked;
   state.autoSend = $("#autoSend").checked;
   state.history = [];
@@ -417,5 +421,5 @@ initSetup();
 
 // Installable as a home-screen app (needs https or localhost).
 if ("serviceWorker" in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("SW 등록 실패", err));
+  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("SW 등록 실패", err));
 }
