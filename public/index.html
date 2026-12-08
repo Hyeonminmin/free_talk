@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Free Talk – AI 영어 튜터</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Setup -->
+  <section id="setup" class="screen">
+    <header class="hero">
+      <h1>Free Talk</h1>
+      <p>AI 튜터와 영어로 말하고, 바로 피드백 받기</p>
+    </header>
+
+    <h2>레벨</h2>
+    <div class="segmented" id="levels">
+      <button data-level="beginner">초급</button>
+      <button data-level="intermediate" class="active">중급</button>
+      <button data-level="advanced">고급</button>
+    </div>
+
+    <h2>주제</h2>
+    <div class="grid" id="scenarios"></div>
+    <input id="customTopic" class="hidden" placeholder="이야기하고 싶은 주제 (예: 내가 좋아하는 영화)" />
+
+    <h2>설정</h2>
+    <label class="row">튜터 말하기 속도
+      <input type="range" id="rate" min="0.6" max="1.2" step="0.1" value="0.9" />
+      <span id="rateVal">0.9x</span>
+    </label>
+    <label class="row"><input type="checkbox" id="hideText" /> 듣기 집중 모드 (튜터 자막 숨기기)</label>
+    <label class="row"><input type="checkbox" id="autoSend" checked /> 말이 끝나면 자동 전송</label>
+
+    <button id="startBtn" class="primary big">대화 시작</button>
+    <p id="speechWarn" class="warn hidden">이 브라우저는 음성 인식을 지원하지 않아요. Chrome 또는 Edge를 권장합니다. (텍스트 입력은 가능)</p>
+  </section>
+
+  <!-- Chat -->
+  <section id="chat" class="screen hidden">
+    <header class="topbar">
+      <button id="backBtn" class="ghost" title="처음으로">←</button>
+      <div class="title"><span id="chatTitle"></span><small id="chatLevel"></small></div>
+      <button id="endBtn" class="ghost">끝내기</button>
+    </header>
+
+    <main id="messages"></main>
+
+    <footer class="composer">
+      <div id="interim" class="interim"></div>
+      <div class="controls">
+        <button id="hintBtn" class="round" title="뭐라고 말하지?">💡</button>
+        <button id="micBtn" class="mic" title="눌러서 말하기">🎤</button>
+        <button id="kbBtn" class="round" title="키보드 입력">⌨️</button>
+      </div>
+      <form id="textForm" class="hidden">
+        <input id="textInput" autocomplete="off" placeholder="영어로 입력하세요" />
+        <button class="primary">보내기</button>
+      </form>
+    </footer>
+  </section>
+
+  <!-- Hint / Report modal -->
+  <div id="modal" class="modal hidden">
+    <div class="sheet">
+      <button class="close" id="modalClose">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
