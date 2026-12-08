@@ -82,6 +82,69 @@ function listenOnce({ onInterim } = {}) {
 }
 let activeRec = null;
 
+/**
+ * Keep listening until stop() is called (tap the mic again).
+ * Browsers end a recognition session after a short pause, so we quietly start
+ * a new one and keep the text heard so far. Stops by itself after 30s of silence.
+ */
+function startDictation({ onText }) {
+  let committed = ""; // text from finished sessions
+  let current = ""; // text of the running session
+  let stopped = false;
+  let rec = null;
+  let idleTimer = null;
+  let resolveDone, rejectDone;
+  const done = new Promise((res, rej) => { resolveDone = res; rejectDone = rej; });
+  const full = () => `${committed} ${current}`.replace(/\s+/g, " ").trim();
+
+  // Android Chrome can repeat earlier words in later results; keep the longest.
+  function sessionText(results) {
+    const parts = [];
+    for (let i = 0; i < results.length; i++) {
+      const t = results[i][0].transcript.trim();
+      if (!t) continue;
+      const prev = parts[parts.length - 1];
+      if (prev && t.toLowerCase().startsWith(prev.toLowerCase())) parts[parts.length - 1] = t;
+      else if (!prev || !prev.toLowerCase().endsWith(t.toLowerCase())) parts.push(t);
+    }
+    return parts.join(" ");
+  }
+
+  const resetIdle = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => stop(), 30000);
+  };
+
+  function startOne() {
+    rec = new SR();
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = (e) => { current = sessionText(e.results); resetIdle(); onText(full()); };
+    rec.onerror = (e) => {
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      stopped = true;
+      rejectDone(new Error(e.error));
+    };
+    rec.onend = () => {
+      committed = full();
+      current = "";
+      if (stopped) { clearTimeout(idleTimer); resolveDone(committed); return; }
+      try { startOne(); } catch { stopped = true; resolveDone(committed); }
+    };
+    rec.start();
+  }
+
+  function stop() {
+    stopped = true;
+    try { rec?.stop(); } catch { resolveDone(full()); }
+  }
+
+  resetIdle();
+  startOne();
+  return { done, stop };
+}
+
 // ---------------------------------------------------------------------------
 // Setup screen
 // ---------------------------------------------------------------------------
@@ -305,15 +368,20 @@ async function practice(btn) {
 let listening = false;
 let pendingText = "";
 
+let dictation = null;
+
 async function toggleMic() {
-  if (listening) { activeRec?.stop(); return; }
+  if (listening) { dictation?.stop(); return; }
   if (state.busy) return;
+  if (!SR) { $("#interim").textContent = "이 브라우저는 음성 인식을 지원하지 않아요. ⌨️로 입력하세요."; return; }
   speechSynthesis.cancel();
   listening = true;
   $("#micBtn").classList.add("listening");
-  $("#interim").textContent = "듣고 있어요… 영어로 말해보세요";
+  const tip = "다 말했으면 🎤를 다시 누르세요";
+  $("#interim").textContent = `듣고 있어요… ${tip}`;
   try {
-    const text = await listenOnce({ onInterim: (t) => ($("#interim").textContent = t) });
+    dictation = startDictation({ onText: (t) => ($("#interim").textContent = t || `듣고 있어요… ${tip}`) });
+    const text = await dictation.done;
     pendingText = text;
     if (!text) $("#interim").textContent = "잘 안 들렸어요. 다시 눌러서 말해보세요.";
     else if (state.autoSend) { $("#interim").textContent = ""; userTurn(text); }
@@ -326,6 +394,7 @@ async function toggleMic() {
     $("#interim").textContent = err.message === "not-allowed" ? "마이크 권한을 허용해주세요." : `음성 인식 오류: ${err.message}`;
   } finally {
     listening = false;
+    dictation = null;
     $("#micBtn").classList.remove("listening");
   }
 }

@@ -1,7 +1,7 @@
 // Minimal service worker: makes the app installable and opens it fast.
 // Network-first for the app's own files so updates show up right away.
 // Calls to the Claude API (another origin) are never touched or cached.
-const CACHE = "freetalk-v2";
+const CACHE = "freetalk-v3";
 const SHELL = ["./", "index.html", "app.js", "tutor.js", "style.css", "manifest.webmanifest", "vendor/anthropic-sdk.js", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
