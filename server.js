@@ -10,9 +10,8 @@ app.use(express.static(path.join(here, "public")));
 
 // Credentials: ANTHROPIC_API_KEY, or an `ant auth login` profile.
 const client = new Anthropic();
-const MODEL = "claude-opus-5-5";
-// On a safety decline, the API retries on Anthropic's recommended fallback model.
-const FALLBACK = { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
+// Haiku: fast and very low cost - good fit for conversation practice.
+const MODEL = "claude-haiku-5-5";
 
 // ---------------------------------------------------------------------------
 // Scenarios & levels
@@ -177,10 +176,9 @@ function transcript(history) {
 }
 
 async function structured({ system, user, schema, effort = "low" }) {
-  const response = await client.beta.messages.create({
+  const response = await client.messages.create({
     model: MODEL,
     max_tokens: 16000,
-    ...FALLBACK,
     output_config: { effort, format: { type: "json_schema", schema } },
     system,
     messages: [{ role: "user", content: user }],
@@ -220,10 +218,9 @@ app.post("/api/chat", async (req, res) => {
   res.setHeader("Connection", "keep-alive");
   const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
 
-  const stream = client.beta.messages.stream({
+  const stream = client.messages.stream({
     model: MODEL,
     max_tokens: 2000,
-    ...FALLBACK,
     output_config: { effort: "low" }, // fast replies for a live conversation
     system: tutorSystem(scenario, level, customTopic),
     messages: toApiMessages(history),

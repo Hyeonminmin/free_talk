@@ -59,6 +59,7 @@ public/style.css   스타일
 | `POST /api/hint` | 다음에 할 말 예시 |
 | `POST /api/report` | 세션 종료 리포트 |
 
-모델은 `claude-opus-5-5`를 사용합니다. 비용을 줄이고 싶다면 `server.js`의 `MODEL`을
-`claude-sonnet-5-5` 또는 `claude-haiku-5-5`로 바꾸면 됩니다 (Haiku로 바꿀 경우 `FALLBACK` 설정은 제거하세요).
+모델은 빠르고 저렴한 `claude-haiku-5-5`를 사용합니다 (대화 1회 약 20원 수준의 추정치).
+더 높은 품질이 필요하면 `server.js`의 `MODEL`을 `claude-sonnet-5-5`나 `claude-opus-5-5`로 바꿀 수 있습니다.
+Console에서 월 사용 한도를 설정해두면 예상치 못한 요금을 막을 수 있습니다.
 튜터 성격이나 주제는 `server.js`의 `SCENARIOS`, `tutorSystem()`에서 자유롭게 수정할 수 있습니다.
